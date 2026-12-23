@@ -1,0 +1,37 @@
+from decimal import Decimal
+
+from django.test import TestCase
+
+from .models import Broker, Loan
+
+
+class LoanModelTests(TestCase):
+    def test_str_shows_broker_and_amount(self):
+        broker = Broker.objects.create(name="Smith & Co", email="smith@example.com")
+        loan = Loan.objects.create(broker=broker, amount=Decimal("1000.00"))
+        self.assertEqual(str(loan), "Smith & Co - 1000.00")
+
+    def test_correct_annual_interest(self):
+        broker = Broker.objects.create(name="Smith & Co", email="smith@example.com")
+        loan = Loan.objects.create(broker=broker, amount=Decimal("1000.00"))
+        self.assertEqual(loan.annual_interest(), Decimal("65.00"))
+
+
+class LoanViewTests(TestCase):
+    def test_loan_list_page_loads(self):
+        response = self.client.get("/quotes/loans/")
+        self.assertEqual(response.status_code, 200)
+
+    def test_create_via_form(self):
+        broker = Broker.objects.create(name="Smith & Co", email="smith@example.com")
+        data = {"broker": broker.id, "amount": "5000.00"}
+        response = self.client.post("/quotes/new/", data)
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(Loan.objects.count(), 1)
+    
+    def test_invalid_amount_does_not_create_loan(self):
+        broker = Broker.objects.create(name="Smith & Co", email="smith@example.com")
+        data = {"broker": broker.id, "amount": "abc"}
+        response = self.client.post("/quotes/new/", data)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(Loan.objects.count(), 0)
