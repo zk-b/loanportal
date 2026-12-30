@@ -28,10 +28,29 @@ class LoanViewTests(TestCase):
         response = self.client.post("/quotes/new/", data)
         self.assertEqual(response.status_code, 302)
         self.assertEqual(Loan.objects.count(), 1)
-    
+
     def test_invalid_amount_does_not_create_loan(self):
         broker = Broker.objects.create(name="Smith & Co", email="smith@example.com")
         data = {"broker": broker.id, "amount": "abc"}
         response = self.client.post("/quotes/new/", data)
         self.assertEqual(response.status_code, 200)
         self.assertEqual(Loan.objects.count(), 0)
+
+
+class LoanApiTests(TestCase):
+    def test_api_lists_loans(self):
+        broker = Broker.objects.create(name="Smith & Co", email="smith@example.com")
+        Loan.objects.create(broker=broker, amount=Decimal("1000.00"))
+        response = self.client.get("/quotes/api/loans/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.json()), 1)
+
+    def test_api_ignores_status_on_create(self):
+        broker = Broker.objects.create(name="Smith & Co", email="smith@example.com")
+        response = self.client.post(
+            "/quotes/api/loans/",
+            {"broker": broker.id, "amount": "500.00", "status": "approved"},
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.json()["status"], "pending")

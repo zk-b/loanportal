@@ -1,7 +1,10 @@
-from django.shortcuts import render, redirect
 from django.http import HttpResponse
-from .models import Loan
+from django.shortcuts import redirect, render
+from rest_framework import generics
+
 from .forms import LoanForm
+from .models import Loan
+from .serializers import LoanSerializer
 
 
 def index(request):
@@ -21,3 +24,9 @@ def loan_create(request):
     else:
         form = LoanForm()
     return render(request, "quotes/loan_form.html", {"form": form})
+
+
+
+class LoanListCreate(generics.ListCreateAPIView):
+    queryset = Loan.objects.all()
+    serializer_class = LoanSerializer

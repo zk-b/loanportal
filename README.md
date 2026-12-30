@@ -1,6 +1,6 @@
 # Loan Portal
 
-A small Django application where brokers can request loan quotes and view existing loans. I built it as a learning project to practise Django, automated testing and handling money safely in Python.
+A small Django application where brokers can request loan quotes and view existing loans. Built as a learning project to practise Django, automated testing and handling money safely in Python.
 
 ## Features
 - Loan list page showing each loan's broker, amount, status and annual interest
