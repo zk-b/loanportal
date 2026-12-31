@@ -2,6 +2,14 @@ from decimal import Decimal
 
 from django.db import models
 
+ALLOWED_TRANSITIONS = {
+    "pending": ("in_review", "withdrawn"),
+    "in_review": ("approved", "rejected"),
+    "approved": (),
+    "rejected": (),
+    "withdrawn": (),
+}
+
 
 class Broker(models.Model):
     name = models.CharField(max_length=100)
@@ -18,8 +26,10 @@ class Loan(models.Model):
         max_length=20,
         choices=[
             ("pending", "Pending"),
+            ("in_review", "In Review"),
             ("approved", "Approved"),
             ("rejected", "Rejected"),
+            ("withdrawn", "Withdrawn"),
         ],
         default="pending",
     )
@@ -30,3 +40,12 @@ class Loan(models.Model):
 
     def annual_interest(self):
         return (self.amount * Decimal("0.065")).quantize(Decimal("0.01"))
+
+    def can_move(self, new_status):
+        return new_status in ALLOWED_TRANSITIONS[self.status]
+
+    def transition_to(self, new_status):
+        if not self.can_move(new_status):
+            raise ValueError(f"Cannot move from {self.status} to {new_status}")
+        self.status = new_status
+        self.save()
