@@ -76,3 +76,40 @@ class LoanWorkflowTests(TestCase):
         with self.assertRaises(ValueError):
             loan.transition_to("approved")
         self.assertEqual(loan.status, "pending")
+
+class LoanTransitionApiTests(TestCase):
+    def test_allowed_transition_returns_200(self):
+        broker = Broker.objects.create(name="Smith & Co", email="smith@example.com")
+        loan = Loan.objects.create(broker=broker, amount=Decimal("1000.00"))
+        url = f"/quotes/api/loans/{loan.id}/transition/"
+        response = self.client.post(
+            url, {"status": "in_review"}, content_type="application/json"
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["status"], "in_review")
+
+    def test_illegal_transition_returns_400(self):
+        broker = Broker.objects.create(name="Smith & Co", email="smith@example.com")
+        loan = Loan.objects.create(broker=broker, amount=Decimal("1000.00"))
+        url = f"/quotes/api/loans/{loan.id}/transition/"
+        response = self.client.post(
+            url, {"status": "approved"}, content_type="application/json"
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("error", response.json())
+
+    def test_empty_body_returns_400(self):
+        broker = Broker.objects.create(name="Smith & Co", email="smith@example.com")
+        loan = Loan.objects.create(broker=broker, amount=Decimal("1000.00"))
+        url = f"/quotes/api/loans/{loan.id}/transition/"
+        response = self.client.post(url, {}, content_type="application/json")
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("error", response.json())
+
+    def test_missing_loan_returns_404(self):
+        response = self.client.post(
+            "/quotes/api/loans/999/transition/",
+            {"status": "in_review"},
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 404)
