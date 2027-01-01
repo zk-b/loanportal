@@ -54,3 +54,25 @@ class LoanApiTests(TestCase):
         )
         self.assertEqual(response.status_code, 201)
         self.assertEqual(response.json()["status"], "pending")
+
+
+class LoanWorkflowTests(TestCase):
+    def test_pending_can_move_to_in_review(self):
+        broker = Broker.objects.create(name="Smith & Co", email="smith@example.com")
+        loan = Loan.objects.create(broker=broker, amount=Decimal("1000.00"))
+        loan.transition_to("in_review")
+        loan.refresh_from_db()
+        self.assertEqual(loan.status, "in_review")
+
+    def test_pending_to_approved_raises_error(self):
+        broker = Broker.objects.create(name="Smith & Co", email="smith@example.com")
+        loan = Loan.objects.create(broker=broker, amount=Decimal("1000.00"))
+        with self.assertRaises(ValueError):
+            loan.transition_to("approved")
+
+    def test_failed_move_keeps_status(self):
+        broker = Broker.objects.create(name="Smith & Co", email="smith@example.com")
+        loan = Loan.objects.create(broker=broker, amount=Decimal("1000.00"))
+        with self.assertRaises(ValueError):
+            loan.transition_to("approved")
+        self.assertEqual(loan.status, "pending")
