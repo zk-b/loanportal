@@ -1,22 +1,45 @@
 # Loan Portal
 
-A small Django application where brokers can request loan quotes and view existing loans. Built as a learning project to practise Django, automated testing and handling money safely in Python.
+![CI](https://github.com/zk-b/loanportal/actions/workflows/ci.yml/badge.svg)
+
+Small Django application for brokers to request loan quotes, view loans and move loans through an approval workflow. Learning project covering Django, REST APIs, automated testing and safe money handling in Python.
 
 ## Features
-- Loan list page showing each loan's broker, amount, status and annual interest
-- Quote request form: validates input, saves the loan and redirects to the list; invalid input redisplays the form with errors
-- Annual interest at a fixed 6.5%, calculated with `Decimal` and rounded to the penny to avoid floating-point errors
+- Loan list page: broker, amount, status and annual interest per loan
+- Quote request form: validates input, saves loan, redirects to list; invalid input redisplays form with errors
+- Annual interest at fixed 6.5%, calculated with `Decimal` and rounded to nearest penny to avoid floating-point errors
+- Approval workflow: each status can only move to certain next statuses; illegal moves refused
+- REST API for listing, creating and transitioning loans (Django REST Framework)
 - Django admin for managing brokers and loans
-- 5 tests: 2 unit tests on the model and 3 integration tests on the views
+- Automated tests covering model, views and API, run on every push via GitHub Actions
+
+## Approval workflow
+```
+pending ──► in_review ──► approved
+   │            │
+   │            └──────► rejected
+   └──► withdrawn
+```
+`approved`, `rejected` and `withdrawn` are final. Rules defined in one place (`ALLOWED_TRANSITIONS` in `models.py`); all status changes go through `Loan.transition_to()`, which raises an error on illegal moves.
+
+## API
+| Method | URL | Purpose |
+|---|---|---|
+| GET | `/quotes/api/loans/` | List loans as JSON |
+| POST | `/quotes/api/loans/` | Create loan (`broker`, `amount`). `status` is read-only; new loans always start `pending` |
+| POST | `/quotes/api/loans/<id>/transition/` | Move loan to new status, e.g. `{"status": "in_review"}` |
+
+Transition endpoint returns:
+- `200` with updated loan if move allowed
+- `400` with error message if move illegal or no status given
+- `404` if loan doesn't exist
 
 ## Tech
-- Python, Django
+- Python, Django, Django REST Framework
 - SQLite
-- Django's built-in test framework
-- python-dotenv (secret key kept out of the code)
-- Ruff (linting and formatting)
+- GitHub Actions (CI)
 
-## Running it locally
+## Running locally
 ```bash
 git clone https://github.com/zk-b/loanportal.git
 cd loanportal
@@ -26,7 +49,7 @@ python -m venv .venv
 pip install -r requirements.txt
 ```
 
-Create a `.env` file in the project root containing:
+Create `.env` in project root:
 ```
 DJANGO_SECRET_KEY=any-long-random-string
 ```
@@ -37,15 +60,19 @@ python manage.py migrate
 python manage.py runserver
 ```
 
-The loan list is at http://127.0.0.1:8000/quotes/loans/ and the quote form at http://127.0.0.1:8000/quotes/new/
+- Loan list: http://127.0.0.1:8000/quotes/loans/
+- Quote form: http://127.0.0.1:8000/quotes/new/
+- API: http://127.0.0.1:8000/quotes/api/loans/
 
-## Running the tests
+## Running tests
 ```bash
 python manage.py test quotes
 ```
+- Model: `__str__`, interest calculation, allowed and refused transitions
+- Views: loan list page, valid and invalid form submissions
+- API: listing, creation (including read-only status), transition responses (200, 400, 404)
 
 ## What's next
-- A REST API for loans
-- A CI pipeline running the tests on every push
-- A loan approval workflow (pending → approved/rejected)
-- A small Go service
+- Diagram of approval workflow
+- Small Go service calling the API
+- Buttons on web pages for moving loans between statuses
